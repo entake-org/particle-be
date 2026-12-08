@@ -11,35 +11,31 @@ import java.util.List;
 import io.entake.particle.audit.model.AuditEventDTO;
 import io.entake.particle.audit.service.AuditLogService;
 import io.entake.particle.audit.service.AuditLogWriterService;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.apache.commons.lang3.reflect.MethodUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class AuditLogServiceImpl implements AuditLogService {
 
 	private static final String FIELD_NAME = "identifier";
 	private static final String METHOD_NAME = "getIdentifier";
 
-	private static final Logger LOGGER = LoggerFactory.getLogger(AuditLogServiceImpl.class);
-
-	private final AuditLogWriterService auditLogWriterService;
+    private final AuditLogWriterService auditLogWriterService;
 
 	public AuditLogServiceImpl(AuditLogWriterService auditLogWriterService) {
 		this.auditLogWriterService = auditLogWriterService;
 	}
 
 	public void generateLogs(Object o, String eventType, String app, String function) {
-		try {
-			this.auditLogWriterService.writeAuditLogs(getEvents(o, eventType, app, function));
-		} catch (NoSuchFieldException e) {
-			LOGGER.trace("No Identifier Found - Not Logging", e);
+		List<AuditEventDTO> events = getEvents(o, eventType, app, function);
+		if (!events.isEmpty()) {
+			this.auditLogWriterService.writeAuditLogs(events);
 		}
 	}
 
@@ -47,16 +43,22 @@ public class AuditLogServiceImpl implements AuditLogService {
 	 * This method inspects the response object, gathers the user information and produces either a single event or a
 	 * list of events, assuming a list of transactions or individuals were returned via an endpoint.
 	 */
-	private List<AuditEventDTO> getEvents(Object o, String eventType, String app, String function) throws NoSuchFieldException {
+	private List<AuditEventDTO> getEvents(Object o, String eventType, String app, String function) {
 		List<AuditEventDTO> events = new ArrayList<>();
 		Authentication user = SecurityContextHolder.getContext().getAuthentication();
 
 		if (o instanceof Collection<?>) {
 			for (Object obj : (Collection<?>) o) {
-				events.add(extractEventDTO(obj, eventType, app, function, user));
+				AuditEventDTO event = extractEventDTO(obj, eventType, app, function, user);
+				if (event != null) {
+					events.add(event);
+				}
 			}
 		} else {
-			events.add(extractEventDTO(o, eventType, app, function, user));
+			AuditEventDTO event = extractEventDTO(o, eventType, app, function, user);
+			if (event != null) {
+				events.add(event);
+			}
 		}
 
 		return events;
@@ -66,15 +68,27 @@ public class AuditLogServiceImpl implements AuditLogService {
 	 * This method will produce the event object and will make the necessary call to extract the identifier from the
 	 * endpoint's response.
 	 */
-	private AuditEventDTO extractEventDTO(Object o, String eventType, String app, String function, Authentication user) throws NoSuchFieldException {
+	private AuditEventDTO extractEventDTO(Object o, String eventType, String app, String function, Authentication user) {
+		String identifier = extractIdentifier(o);
+		if (identifier == null) {
+			return null;
+		}
+
 		AuditEventDTO dto = new AuditEventDTO();
 		dto.setApp(app);
-		dto.setIdentifier(extractIdentifier(o));
+		dto.setIdentifier(identifier);
 		dto.setFunction(function);
 		dto.setTimestamp(new Date());
 		dto.setType(eventType);
-		dto.setUserName(user.getPrincipal().toString());
-        dto.setRoles(user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+		if (user != null) {
+			Object principal = user.getPrincipal();
+			dto.setUserName(principal == null ? null : principal.toString());
+			dto.setRoles(user.getAuthorities() == null
+					? List.of()
+					: user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+		} else {
+			dto.setRoles(List.of());
+		}
 
 		return dto;
 	}
@@ -84,15 +98,15 @@ public class AuditLogServiceImpl implements AuditLogService {
 	 * will only attempt to gather the data from the "getIdentifier()" method if it is unable to find it off a simple
 	 * field.
 	 */
-	private String extractIdentifier(Object o) throws NoSuchFieldException {
+	private String extractIdentifier(Object o) {
+		if (o == null) {
+			return null;
+		}
+
 		String returnValue = extractIdentifierFromField(o);
 		returnValue = returnValue != null ? returnValue : extractIdentifierFromMethod(o);
 
-		if (returnValue != null) {
-			return returnValue;
-		}
-
-		throw new NoSuchFieldException();
+		return returnValue;
 	}
 
 	/**
@@ -101,6 +115,11 @@ public class AuditLogServiceImpl implements AuditLogService {
 	private String extractIdentifierFromField(Object o) {
 		try {
 			Field field = FieldUtils.getField(o.getClass(), FIELD_NAME, true);
+			if (field == null) {
+				log.trace("Identifier Field Doesn't Exist");
+				return null;
+			}
+
 			field.setAccessible(true);
 
 			Object returnValue = field.get(o);
@@ -109,11 +128,11 @@ public class AuditLogServiceImpl implements AuditLogService {
 				return returnValue.toString();
 			}
 		} catch (SecurityException e) {
-			LOGGER.trace("No Access to Field", e);
+			log.trace("No Access to Field", e);
 		} catch (IllegalArgumentException e) {
-			LOGGER.trace("Bad Argument to Retrieve Field", e);
+			log.trace("Bad Argument to Retrieve Field", e);
 		} catch (IllegalAccessException e) {
-			LOGGER.trace("Illegal Access to Field", e);
+			log.trace("Illegal Access to Field", e);
 		}
 
 		return null;
@@ -125,6 +144,11 @@ public class AuditLogServiceImpl implements AuditLogService {
 	private String extractIdentifierFromMethod(Object o) {
 		try {
 			Method method = MethodUtils.getMatchingMethod(o.getClass(), METHOD_NAME);
+			if (method == null) {
+				log.trace("Identifier Method Doesn't Exist");
+				return null;
+			}
+
 			method.setAccessible(true);
 
 			Object returnValue = method.invoke(o);
@@ -133,9 +157,11 @@ public class AuditLogServiceImpl implements AuditLogService {
 				return returnValue.toString();
 			}
 		} catch (IllegalAccessException e) {
-			LOGGER.debug("Illegal Access to Method", e);
+			log.debug("Illegal Access to Method", e);
 		} catch (InvocationTargetException e) {
-			LOGGER.debug("Failed to Invoke Method", e);
+			log.debug("Failed to Invoke Method", e);
+		} catch (SecurityException e) {
+			log.debug("No Access to Method", e);
 		}
 
 		return null;

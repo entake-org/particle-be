@@ -12,9 +12,8 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -31,9 +30,8 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 public class OAuth2AutoLoginFilter extends AutoLoginFilter {
-    private static final Logger LOGGER = LoggerFactory.getLogger(OAuth2AutoLoginFilter.class);
-
     private static final String DUMMY_USER = "user";
     private static final String DUMMY_PASSWORD = "password";
     private static final String ROLE_PREFIX = "ROLE_";
@@ -90,7 +88,7 @@ public class OAuth2AutoLoginFilter extends AutoLoginFilter {
         try {
             super.successfulAuthentication(request, response, handleAuthentication(request));
         } catch (IOException e) {
-            LOGGER.error(e.getMessage(), e);
+            log.error(e.getMessage(), e);
             throw new PreAuthenticatedCredentialsNotFoundException(HttpStatus.UNAUTHORIZED.toString());
         }
     }
@@ -102,12 +100,16 @@ public class OAuth2AutoLoginFilter extends AutoLoginFilter {
         try {
             claimsSet = configurableJWTProcessor.process(idToken, null);
         } catch (Exception e) {
-            LOGGER.error(e.getMessage(), e);
+            log.error(e.getMessage(), e);
             throw new IOException(e);
         }
 
         if (!isIssuedCorrectly(claimsSet)) {
             throw new IOException(String.format("Issuer (%s) in JWT token doesn't match IDP", claimsSet.getIssuer()));
+        }
+
+        if (!checkClientId(claimsSet)) {
+            throw new IOException("Audience in JWT token doesn't match configured client ID");
         }
 
         String username = claimsSet.getClaims().get("sub").toString();
@@ -142,6 +144,11 @@ public class OAuth2AutoLoginFilter extends AutoLoginFilter {
 
     private boolean isIssuedCorrectly(JWTClaimsSet claimsSet) {
         return claimsSet.getIssuer().equals(environment.getRequiredProperty("security.oauth2.identity_pool_url"));
+    }
+
+    protected boolean checkClientId(JWTClaimsSet claimsSet) {
+        List<String> audiences = claimsSet.getAudience();
+        return audiences != null && audiences.contains(environment.getRequiredProperty("security.oauth2.client_id"));
     }
 
     private static <T, U> List<U> convertList(List<T> from, Function<T, U> func) {

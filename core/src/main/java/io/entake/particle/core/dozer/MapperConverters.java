@@ -7,20 +7,22 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
+import java.util.Locale;
 
 public class MapperConverters {
 
     public static AbstractConverter<String, Boolean> STRING_BOOLEAN = new AbstractConverter<>() {
         @Override
         protected Boolean convert(String source) {
-            if (source != null) {
-                if (source.toLowerCase().startsWith("y")) {
-                    return Boolean.TRUE;
-                } else if (source.toLowerCase().startsWith("n")) {
-                    return Boolean.FALSE;
-                }
+            if (source == null) {
+                return null;
             }
-            return Boolean.TRUE;
+
+            return switch (source.trim().toLowerCase(Locale.ROOT)) {
+                case "y", "yes" -> Boolean.TRUE;
+                case "n", "no" -> Boolean.FALSE;
+                default -> throw new IllegalArgumentException("Unrecognized boolean value: " + source);
+            };
         }
     };
 

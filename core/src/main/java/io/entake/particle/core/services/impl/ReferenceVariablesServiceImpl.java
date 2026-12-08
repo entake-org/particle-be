@@ -43,14 +43,18 @@ public class ReferenceVariablesServiceImpl implements ReferenceVariablesService 
     private Map<String, String> parseProperty(String referenceList, boolean ordered) {
         Map<String, String> references = initMap(ordered);
 
-        if(StringUtils.isNotBlank(referenceList)) {
-            if (referenceList.contains(pairDelimiter)) {
-                StringTokenizer tokenizer = new StringTokenizer(referenceList, pairDelimiter, false);
-                while(tokenizer.hasMoreTokens()) {
-                    addReferencePair(tokenizer.nextToken(), references);
-                }
-            } else {
+        if (StringUtils.isNotBlank(referenceList)) {
+            if (StringUtils.isEmpty(pairDelimiter)) {
                 addReferencePair(referenceList, references);
+            } else {
+                int pairStart = 0;
+                int pairEnd = referenceList.indexOf(pairDelimiter, pairStart);
+                while (pairEnd >= 0) {
+                    addReferencePair(referenceList.substring(pairStart, pairEnd), references);
+                    pairStart = pairEnd + pairDelimiter.length();
+                    pairEnd = referenceList.indexOf(pairDelimiter, pairStart);
+                }
+                addReferencePair(referenceList.substring(pairStart), references);
             }
         }
 
@@ -66,9 +70,13 @@ public class ReferenceVariablesServiceImpl implements ReferenceVariablesService 
     }
 
     private void addReferencePair(String referencePair, Map<String, String> references) {
-        if(referencePair.contains(keyValueDelimiter)) {
-            StringTokenizer tokenizer = new StringTokenizer(referencePair, keyValueDelimiter, false);
-            references.put(tokenizer.nextToken(), tokenizer.nextToken());
+        if (StringUtils.isNotBlank(referencePair) && StringUtils.isNotEmpty(keyValueDelimiter)) {
+            int delimiterIndex = referencePair.indexOf(keyValueDelimiter);
+            if (delimiterIndex >= 0) {
+                String key = referencePair.substring(0, delimiterIndex);
+                String value = referencePair.substring(delimiterIndex + keyValueDelimiter.length());
+                references.put(key, value);
+            }
         }
     }
 }

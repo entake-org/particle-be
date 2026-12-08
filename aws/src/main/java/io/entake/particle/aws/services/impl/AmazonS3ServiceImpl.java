@@ -3,11 +3,14 @@ package io.entake.particle.aws.services.impl;
 import io.entake.particle.aws.services.AmazonS3Service;
 import org.apache.commons.io.IOUtils;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 
 public class AmazonS3ServiceImpl implements AmazonS3Service {
 
@@ -19,12 +22,16 @@ public class AmazonS3ServiceImpl implements AmazonS3Service {
 
     @Override
     public byte[] getDocumentFromS3(String bucket, String documentKey) throws IOException {
-        try {
-            GetObjectRequest getObjectRequest = GetObjectRequest.builder().bucket(bucket).key(documentKey).build();
-            return IOUtils.toByteArray(s3Client.getObject(getObjectRequest));
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+
+        GetObjectRequest request = GetObjectRequest.builder().bucket(bucket).key(documentKey).build();
+        try (ResponseInputStream<GetObjectResponse> response = s3Client.getObject(request)) {
+            IOUtils.copy(response, outputStream);
         } catch (S3Exception | IOException e) {
             throw new IOException(e);
         }
+
+        return outputStream.toByteArray();
     }
 
     @Override

@@ -7,6 +7,8 @@ import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SimpleSecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jose.util.ResourceRetriever;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import io.entake.particle.security.config.CorsConfigurationProperties;
@@ -19,6 +21,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.util.Set;
 
 import static com.nimbusds.jose.JWSAlgorithm.RS256;
 
@@ -45,6 +48,13 @@ public class OAuth2SecurityConfiguration extends SecurityConfiguration {
         ConfigurableJWTProcessor<SimpleSecurityContext> jwtProcessor = new DefaultJWTProcessor<>();
         JWSKeySelector<SimpleSecurityContext> keySelector = new JWSVerificationKeySelector<>(RS256, keySource);
         jwtProcessor.setJWSKeySelector(keySelector);
+        jwtProcessor.setJWTClaimsSetVerifier(new DefaultJWTClaimsVerifier<>(
+                Set.of(environment.getRequiredProperty("security.oauth2.client_id")),
+                new JWTClaimsSet.Builder()
+                        .issuer(environment.getRequiredProperty("security.oauth2.identity_pool_url"))
+                        .build(),
+                Set.of("exp", "sub"),
+                Set.of()));
 
         return jwtProcessor;
     }

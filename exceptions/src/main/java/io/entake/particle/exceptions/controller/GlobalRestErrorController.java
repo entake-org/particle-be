@@ -1,5 +1,6 @@
 package io.entake.particle.exceptions.controller;
 
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.Map;
 
@@ -36,7 +37,8 @@ public class GlobalRestErrorController implements ErrorController {
 		dto.setStatus(response.getStatus());
 		dto.setError((String) attrs.get("error"));
 		dto.setMessage((String) attrs.get("message"));
-		dto.setTimestamp((Date) attrs.get("timestamp"));
+		Date timestamp = (Date) attrs.get("timestamp");
+		dto.setTimestamp(timestamp == null ? null : timestamp.toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime());
 
 		return dto;
 	}

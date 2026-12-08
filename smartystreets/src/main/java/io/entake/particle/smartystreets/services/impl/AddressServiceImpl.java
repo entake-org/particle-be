@@ -82,6 +82,7 @@ public class AddressServiceImpl implements AddressService {
         lookup.setCity(dto.getCity());
         lookup.setState(dto.getState());
         lookup.setZipCode(dto.getZipcode());
+        lookup.setUrbanization(dto.getUrbanization());
         lookup.setLastline(dto.getLastline());
         lookup.setAddressee(dto.getAddressee());
         lookup.setMaxCandidates(1);

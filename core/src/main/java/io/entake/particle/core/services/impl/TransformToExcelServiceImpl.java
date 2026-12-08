@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.entake.particle.core.services.TransformToExcelService;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.apache.commons.lang3.text.WordUtils;
@@ -21,8 +22,6 @@ import org.apache.poi.ss.usermodel.DataFormat;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -32,11 +31,10 @@ import org.springframework.stereotype.Component;
  * @author Nick DiMola
  * 
  */
+@Slf4j
 @Component("outputDtoInExcelFormat")
 public class TransformToExcelServiceImpl implements TransformToExcelService {
-
-	private static final Logger LOGGER = LoggerFactory.getLogger(TransformToExcelServiceImpl.class);
-	private static final String DECIMAL_DATA_FORMAT = "#0.00";
+    private static final String DECIMAL_DATA_FORMAT = "#0.00";
 
 	@Override
 	public <E> void write(List<E> dtos, Class<E> clazz, OutputStream out, String userName) throws IOException {
@@ -170,7 +168,7 @@ public class TransformToExcelServiceImpl implements TransformToExcelService {
 				cell.setCellValue(cellValue.toString());
 			}
 		} catch (IllegalAccessException e) {
-			LOGGER.error("Illegal Access", e);
+			log.error("Illegal Access", e);
 		}
 	}
 

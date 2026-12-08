@@ -2,44 +2,52 @@ package io.entake.particle.aws.database;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class DynamoFilterExpressionBuilder {
 
     private final List<String> expressionList = new ArrayList<>();
     private final List<DynamoExpressionAttribute> attributes = new ArrayList<>();
-
-    public DynamoFilterExpressionBuilder expression(String expression) {
-        expressionList.add(expression);
-        return this;
-    }
+    private boolean expectingExpression = true;
 
     public DynamoFilterExpressionBuilder expression(DynamoExpressionAttribute attribute) {
-        expressionList.add(attribute.getFilterExpression());
-        attributes.add(attribute);
+        if (!expectingExpression) {
+            throw new IllegalStateException("A logical operator is required before the next expression");
+        }
+        DynamoExpressionAttribute expressionAttribute = Objects.requireNonNull(attribute, "attribute");
+        expressionList.add(expressionAttribute.getFilterExpression());
+        attributes.add(expressionAttribute);
+        expectingExpression = false;
         return this;
     }
 
     public DynamoFilterExpressionBuilder and() {
-        expressionList.add(" AND ");
-        return this;
+        return logicalOperator(" AND ");
     }
 
     public DynamoFilterExpressionBuilder or() {
-        expressionList.add(" OR ");
-        return this;
+        return logicalOperator(" OR ");
     }
 
     public String build() {
-        StringBuilder ret = new StringBuilder();
-        for(String expression: expressionList) {
-            ret.append(expression);
+        if (expectingExpression && !expressionList.isEmpty()) {
+            throw new IllegalStateException("A filter expression cannot end with a logical operator");
         }
 
-        return ret.toString();
+        return String.join("", expressionList);
     }
 
     public List<DynamoExpressionAttribute> attributes() {
-        return attributes;
+        return List.copyOf(attributes);
+    }
+
+    private DynamoFilterExpressionBuilder logicalOperator(String operator) {
+        if (expectingExpression) {
+            throw new IllegalStateException("A filter expression must precede a logical operator");
+        }
+        expressionList.add(operator);
+        expectingExpression = true;
+        return this;
     }
 
 }

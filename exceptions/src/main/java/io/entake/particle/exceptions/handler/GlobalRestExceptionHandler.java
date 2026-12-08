@@ -3,9 +3,9 @@ package io.entake.particle.exceptions.handler;
 import io.entake.particle.exceptions.*;
 import io.entake.particle.exceptions.model.JsonResponseDTO;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,7 +21,6 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver;
 import org.springframework.web.util.WebUtils;
-import tools.jackson.databind.DatabindException;
 
 import javax.xml.datatype.DatatypeConfigurationException;
 
@@ -32,11 +31,10 @@ import javax.xml.datatype.DatatypeConfigurationException;
  *
  * @author ndimola
  */
+@Slf4j
 @ControllerAdvice
 public class GlobalRestExceptionHandler extends DefaultHandlerExceptionResolver {
-	private static final Logger LOGGER = LoggerFactory.getLogger(GlobalRestExceptionHandler.class);
-
-	private static final String DEFAULT_EXCEPTION_MESSAGE = "An unexpected error has occurred. Please try again later.";
+    private static final String DEFAULT_EXCEPTION_MESSAGE = "An unexpected error has occurred. Please try again later.";
 	private static final String NONCOMPLIANT_JSON = "Noncompliant JSON";
 
 	private final Environment environment;
@@ -71,7 +69,7 @@ public class GlobalRestExceptionHandler extends DefaultHandlerExceptionResolver 
 	}
 
 	@ExceptionHandler(value = { RestClientException.class, DatatypeConfigurationException.class })
-	protected ResponseEntity<Object> handleServiceUnavailableException(RuntimeException e, WebRequest request, HttpServletResponse response) {
+	protected ResponseEntity<Object> handleServiceUnavailableException(Exception e, WebRequest request, HttpServletResponse response) {
 		return handleException(e, HttpStatus.SERVICE_UNAVAILABLE, request, response);
 	}
 
@@ -103,31 +101,34 @@ public class GlobalRestExceptionHandler extends DefaultHandlerExceptionResolver 
 	@ExceptionHandler(value = { MethodArgumentNotValidException.class })
 	public ResponseEntity<Object> processValidationError(MethodArgumentNotValidException e, WebRequest request, HttpServletResponse response) {
 		BindingResult result = e.getBindingResult();
-		String message = result.getFieldErrors().get(0).getDefaultMessage();
+		String message = result.getAllErrors().stream()
+				.map(DefaultMessageSourceResolvable::getDefaultMessage)
+				.filter(StringUtils::isNotBlank)
+				.findFirst()
+				.orElse(e.getMessage());
+		if (StringUtils.isBlank(message)) {
+			message = HttpStatus.BAD_REQUEST.getReasonPhrase();
+		}
 
 		return handleException(new RuntimeException(message, e), HttpStatus.BAD_REQUEST, request, response);
 	}
 
 	@ExceptionHandler(value = { Exception.class })
-	public ResponseEntity<Object> fallbackExceptionHandler(RuntimeException e, WebRequest request, HttpServletResponse response) {
+	public ResponseEntity<Object> fallbackExceptionHandler(Exception e, WebRequest request, HttpServletResponse response) {
 		return handleException(e, HttpStatus.INTERNAL_SERVER_ERROR, request, response);
 	}
 
 	/**
 	 * Determines if there is a Rest End-Point JSON contract breach and issues a Bad Request.
 	 * 
-	 * @param e RuntimeException
+	 * @param e HttpMessageNotReadableException
 	 * @param request WebRequest
 	 * @param response HttpServletResponse
 	 * @return ResponseEntity
 	 */
 	@ExceptionHandler(value = { HttpMessageNotReadableException.class })
-	protected ResponseEntity<Object> handleHttpMessageNotReadableException(RuntimeException e, WebRequest request, HttpServletResponse response) {
-		if (e.getCause() instanceof DatabindException) {
-			return handleException(new RuntimeException(NONCOMPLIANT_JSON, e), HttpStatus.UNSUPPORTED_MEDIA_TYPE, request, response);
-		} else {
-			return handleException(e, HttpStatus.INTERNAL_SERVER_ERROR, request, response);
-		}
+	protected ResponseEntity<Object> handleHttpMessageNotReadableException(HttpMessageNotReadableException e, WebRequest request, HttpServletResponse response) {
+		return handleException(new RuntimeException(NONCOMPLIANT_JSON, e), HttpStatus.BAD_REQUEST, request, response);
 	}
 
 	/**
@@ -135,26 +136,26 @@ public class GlobalRestExceptionHandler extends DefaultHandlerExceptionResolver 
 	 * return the proper response in the expected format. This will ensure consistent messages returned from all endpoints in
 	 * situations where an HTTP Status of 200 is not provided.
 	 * 
-	 * @param e RuntimeException
+	 * @param e Exception
 	 * @param status HttpStatus
 	 * @param request HttpServletResponse
 	 * @return ResponseEntity
 	 */
-	private ResponseEntity<Object> handleException(RuntimeException e, HttpStatus status, WebRequest request, HttpServletResponse response) {
+	private ResponseEntity<Object> handleException(Exception e, HttpStatus status, WebRequest request, HttpServletResponse response) {
 		if (response != null && !response.isCommitted()) {
 			String message = e.getMessage() != null ? e.getMessage() : status.getReasonPhrase();
 
 			try {
 				response.reset();
 			} catch (IllegalStateException ex) {
-				LOGGER.debug(ex.getMessage(), ex);
+				log.debug(ex.getMessage(), ex);
 				return null;
 			}
 
 			switch (status) {
 				case INTERNAL_SERVER_ERROR -> message = handleInternalServerError(e, request);
-				case SERVICE_UNAVAILABLE, UNSUPPORTED_MEDIA_TYPE -> LOGGER.error(e.getMessage(), e);
-				default -> LOGGER.debug(e.getMessage(), e);
+				case SERVICE_UNAVAILABLE, UNSUPPORTED_MEDIA_TYPE -> log.error(e.getMessage(), e);
+				default -> log.debug(e.getMessage(), e);
 			}
 
 			return new ResponseEntity<>(getResponseDto(message, status), getHeaders(request), status);
@@ -167,12 +168,12 @@ public class GlobalRestExceptionHandler extends DefaultHandlerExceptionResolver 
 	 * Helper method for {@link #handleException handleException}. This method deals with Internal Server Errors specifically
 	 * in order to make the code more testable, readable, and maintainable.
 	 * 
-	 * @param e RuntimeException
+	 * @param e Exception
 	 * @param request WebRequest
 	 * @return Exception Message
 	 */
-	private String handleInternalServerError(RuntimeException e, WebRequest request) {
-		LOGGER.error(e.getMessage(), e);
+	private String handleInternalServerError(Exception e, WebRequest request) {
+		log.error(e.getMessage(), e);
 		request.setAttribute(WebUtils.ERROR_EXCEPTION_ATTRIBUTE, e, RequestAttributes.SCOPE_REQUEST);
 
 		String overrideMessage = environment.getProperty("exception.message.default");
