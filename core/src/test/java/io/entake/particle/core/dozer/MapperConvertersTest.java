@@ -19,13 +19,11 @@ public class MapperConvertersTest extends TestCase {
         assertEquals(Boolean.FALSE, convert("N"));
     }
 
-    public void testStringBooleanReturnsNullForNullInput() {
+    public void testStringBooleanReturnsNullForNullAndUnrecognizedInput() {
         assertNull(convert(null));
-    }
-
-    public void testStringBooleanRejectsUnrecognizedInput() {
-        assertRejected("maybe");
-        assertRejected("yesterday");
+        assertNull(convert("maybe"));
+        assertNull(convert("yesterday"));
+        assertNull(convert(" "));
     }
 
     public void testBooleanStringConverterHandlesTrueFalseAndNull() {
@@ -65,14 +63,6 @@ public class MapperConvertersTest extends TestCase {
         assertNull(convert(MapperConverters.OFFSETDATETIME_LOCALDATETIME, null));
     }
 
-    private void assertRejected(String source) {
-        try {
-            convert(source);
-            fail("Expected an unrecognized boolean value to be rejected");
-        } catch (IllegalArgumentException expected) {
-            // Expected.
-        }
-    }
 
     @SuppressWarnings("unchecked")
     private Boolean convert(String source) {

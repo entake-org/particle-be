@@ -2,9 +2,7 @@ package io.entake.particle.database.config;
 
 import javax.sql.DataSource;
 
-import org.jooq.SQLDialect;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Primary;
@@ -26,11 +24,10 @@ import org.springframework.util.StringUtils;
  *
  * @author ndimola
  */
+@Slf4j
 public class MasterDatabaseConfiguration {
 
-	private static final Logger LOGGER = LoggerFactory.getLogger(MasterDatabaseConfiguration.class);
-
-	@Bean
+    @Bean
 	public DataSource dataSource(Environment environment) {
 		final JndiDataSourceLookup dataSourceLookup = new JndiDataSourceLookup();
 		dataSourceLookup.setResourceRef(true);
@@ -43,12 +40,12 @@ public class MasterDatabaseConfiguration {
 			try {
 				dataSource = dataSourceLookup.getDataSource(jndiName);
 			} catch (DataSourceLookupFailureException e) {
-				LOGGER.debug("Can't find JNDI Data Source", e);
+				log.debug("Can't find JNDI Data Source", e);
 			}
 		}
 
 		if (dataSource == null) {
-			LOGGER.info("JNDI Data Source Not Found, Using Embedded HikariCP.");
+			log.info("JNDI Data Source Not Found, Using Embedded HikariCP.");
 
 			HikariConfig hikariConfig = new HikariConfig();
 			hikariConfig.setJdbcUrl(environment.getRequiredProperty("spring.datasource.url"));
@@ -71,7 +68,7 @@ public class MasterDatabaseConfiguration {
 		return dataSource;
 	}
 
-	private String getDbDriver(Environment environment, String datasourceUrl) {
+	protected String getDbDriver(Environment environment, String datasourceUrl) {
 		String driverClassOverride = environment.getProperty("spring.datasource.driverClassName");
 		if (driverClassOverride != null) {
 			return driverClassOverride;

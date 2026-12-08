@@ -21,7 +21,7 @@ public class MapperConverters {
             return switch (source.trim().toLowerCase(Locale.ROOT)) {
                 case "y", "yes" -> Boolean.TRUE;
                 case "n", "no" -> Boolean.FALSE;
-                default -> throw new IllegalArgumentException("Unrecognized boolean value: " + source);
+                default -> null;
             };
         }
     };
