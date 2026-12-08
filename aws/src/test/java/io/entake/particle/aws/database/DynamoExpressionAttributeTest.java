@@ -34,6 +34,33 @@ public class DynamoExpressionAttributeTest extends TestCase {
         }
     }
 
+    public void testContainsOperatorAndMutablePropertyAccessors() {
+        DynamoExpressionAttribute attribute = new DynamoExpressionAttribute();
+        attribute.setKey("description");
+        attribute.setValue("sample");
+        attribute.setOperator("contains");
+
+        assertEquals("description", attribute.getKey());
+        assertEquals("sample", attribute.getValue());
+        assertEquals("contains", attribute.getOperator());
+        assertEquals("contains(" + attribute.getExpressionAttributeName().getKey() + ", "
+                + attribute.getExpressionAttributeValue().getKey() + ")", attribute.getFilterExpression());
+    }
+
+    public void testBlankNameAndNullOperatorAreRejected() {
+        assertInvalid(new DynamoExpressionAttribute("  ", "value", "equals"), "Attribute name");
+        assertInvalid(new DynamoExpressionAttribute("status", "value", null), "Operator");
+    }
+
+    private void assertInvalid(DynamoExpressionAttribute attribute, String messagePart) {
+        try {
+            attribute.getFilterExpression();
+            fail("Expected an invalid expression attribute to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains(messagePart));
+        }
+    }
+
     public void testBuilderComposesTypedExpressions() {
         DynamoExpressionAttribute first = new DynamoExpressionAttribute("status", "active", "equals");
         DynamoExpressionAttribute second = new DynamoExpressionAttribute("status", "inactive", "notEquals");
@@ -64,6 +91,21 @@ public class DynamoExpressionAttributeTest extends TestCase {
             fail("Expected a trailing logical operator to be rejected");
         } catch (IllegalStateException expected) {
             // Expected.
+        }
+    }
+
+    public void testEmptyBuilderAndOrCompositionAndNullAttribute() {
+        assertEquals("", new DynamoFilterExpressionBuilder().build());
+        DynamoExpressionAttribute first = new DynamoExpressionAttribute("name", "one", "equals");
+        DynamoExpressionAttribute second = new DynamoExpressionAttribute("name", "two", "equals");
+        DynamoFilterExpressionBuilder builder = new DynamoFilterExpressionBuilder().expression(first).or().expression(second);
+
+        assertEquals(first.getFilterExpression() + " OR " + second.getFilterExpression(), builder.build());
+        try {
+            new DynamoFilterExpressionBuilder().expression(null);
+            fail("Expected null filter attributes to be rejected");
+        } catch (NullPointerException expected) {
+            assertEquals("attribute", expected.getMessage());
         }
     }
 }
