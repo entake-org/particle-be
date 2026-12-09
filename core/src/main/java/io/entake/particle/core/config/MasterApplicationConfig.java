@@ -1,11 +1,13 @@
 package io.entake.particle.core.config;
 
+import io.entake.particle.core.interceptor.JsonHijackingInterceptor;
 import jakarta.servlet.MultipartConfigElement;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.modelmapper.Converter;
 import org.modelmapper.ModelMapper;
 import org.modelmapper.convention.MatchingStrategies;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.servlet.MultipartConfigFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -36,6 +38,9 @@ import java.util.List;
  * Your extended AppConfig can house anything else you need to run your app.
  */
 public class MasterApplicationConfig implements WebMvcConfigurer {
+
+    @Autowired
+    private JsonHijackingInterceptor jsonHijackingInterceptor;
 
     @Bean
     public MultipartConfigElement multipartConfigElement() {
@@ -112,6 +117,8 @@ public class MasterApplicationConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(jsonHijackingInterceptor);
+
         for (HandlerInterceptor i : getInterceptors()) {
             registry.addInterceptor(i);
         }

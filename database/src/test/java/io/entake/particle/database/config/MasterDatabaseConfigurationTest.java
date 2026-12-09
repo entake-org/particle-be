@@ -22,6 +22,48 @@ public class MasterDatabaseConfigurationTest extends TestCase {
         try {
             assertEquals("org.h2.Driver", dataSource.getDriverClassName());
             assertEquals("particle-test-pool", dataSource.getPoolName());
+            assertEquals("SELECT 1", dataSource.getConnectionTestQuery());
+        } finally {
+            dataSource.close();
+        }
+    }
+
+    public void testUsesConservativeHikariDefaults() {
+        StandardEnvironment environment = environment(Map.of(
+                "spring.datasource.url", "jdbc:h2:mem:particle-defaults;DB_CLOSE_DELAY=-1",
+                "spring.datasource.username", "sa",
+                "spring.datasource.password", "",
+                "spring.datasource.maximumPoolSize", "6"));
+        HikariDataSource dataSource = (HikariDataSource) new MasterDatabaseConfiguration().dataSource(environment);
+
+        try {
+            assertEquals(6, dataSource.getMaximumPoolSize());
+            assertEquals(6, dataSource.getMinimumIdle());
+            assertEquals(30000L, dataSource.getConnectionTimeout());
+            assertEquals(0L, dataSource.getLeakDetectionThreshold());
+            assertNull(dataSource.getConnectionTestQuery());
+            assertTrue(dataSource.getDataSourceProperties().isEmpty());
+        } finally {
+            dataSource.close();
+        }
+    }
+
+    public void testConfiguresDriverPropertiesWithDriverPropertyNames() {
+        StandardEnvironment environment = environment(Map.of(
+                "spring.datasource.url", "jdbc:h2:mem:particle-driver-properties;DB_CLOSE_DELAY=-1",
+                "spring.datasource.username", "sa",
+                "spring.datasource.password", "",
+                "spring.datasource.cachePrepStmts", "true",
+                "spring.datasource.prepStmtCacheSize", "250",
+                "spring.datasource.prepStmtCacheSqlLimit", "2048",
+                "spring.datasource.useServerPrepStmts", "true"));
+        HikariDataSource dataSource = (HikariDataSource) new MasterDatabaseConfiguration().dataSource(environment);
+
+        try {
+            assertEquals("true", dataSource.getDataSourceProperties().getProperty("cachePrepStmts"));
+            assertEquals("250", dataSource.getDataSourceProperties().getProperty("prepStmtCacheSize"));
+            assertEquals("2048", dataSource.getDataSourceProperties().getProperty("prepStmtCacheSqlLimit"));
+            assertEquals("true", dataSource.getDataSourceProperties().getProperty("useServerPrepStmts"));
         } finally {
             dataSource.close();
         }
@@ -110,16 +152,18 @@ public class MasterDatabaseConfigurationTest extends TestCase {
         properties.put("spring.datasource.maximumPoolSize", "2");
         properties.put("spring.datasource.connectionTestQuery", "SELECT 1");
         properties.put("spring.datasource.poolName", "particle-test-pool");
-        properties.put("spring.datasource.cachePrepStmts", "true");
-        properties.put("spring.datasource.prepStmtCacheSize", "250");
-        properties.put("spring.datasource.prepStmtCacheSqlLimit", "2048");
-        properties.put("spring.datasource.useServerPrepStmts", "true");
         if (driver != null) {
             properties.put("spring.datasource.driverClassName", driver);
         }
         if (jndi != null) {
             properties.put("spring.datasource.jndi", jndi);
         }
+        environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
+        return environment;
+    }
+
+    private StandardEnvironment environment(Map<String, Object> properties) {
+        StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
         return environment;
     }

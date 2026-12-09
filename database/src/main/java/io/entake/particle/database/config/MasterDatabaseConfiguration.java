@@ -11,10 +11,10 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.jdbc.datasource.lookup.DataSourceLookupFailureException;
 import org.springframework.jdbc.datasource.lookup.JndiDataSourceLookup;
+import org.springframework.util.StringUtils;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import org.springframework.util.StringUtils;
 
 /**
  * Base RDBMS configuration. Offers up a dataSource that can be configured using jndi (spring.datasource.jndi).
@@ -27,13 +27,12 @@ import org.springframework.util.StringUtils;
 @Slf4j
 public class MasterDatabaseConfiguration {
 
-    @Bean
+	@Bean
 	public DataSource dataSource(Environment environment) {
 		final JndiDataSourceLookup dataSourceLookup = new JndiDataSourceLookup();
 		dataSourceLookup.setResourceRef(true);
 
 		DataSource dataSource = null;
-
 		String jndiName = environment.getProperty("spring.datasource.jndi");
 
 		if (StringUtils.hasText(jndiName)) {
@@ -53,19 +52,56 @@ public class MasterDatabaseConfiguration {
 			hikariConfig.setPassword(environment.getRequiredProperty("spring.datasource.password"));
 			hikariConfig.setDriverClassName(getDbDriver(environment, hikariConfig.getJdbcUrl()));
 
-			hikariConfig.setMaximumPoolSize(environment.getRequiredProperty("spring.datasource.maximumPoolSize", Integer.class));
-			hikariConfig.setConnectionTestQuery(environment.getRequiredProperty("spring.datasource.connectionTestQuery"));
-			hikariConfig.setPoolName(environment.getRequiredProperty("spring.datasource.poolName"));
+			Integer maximumPoolSize = environment.getProperty("spring.datasource.maximumPoolSize", Integer.class);
+			if (maximumPoolSize != null) {
+				hikariConfig.setMaximumPoolSize(maximumPoolSize);
+			}
+			Integer minimumIdle = environment.getProperty("spring.datasource.minimumIdle", Integer.class);
+			if (minimumIdle != null) {
+				hikariConfig.setMinimumIdle(minimumIdle);
+			}
+			Long connectionTimeout = environment.getProperty("spring.datasource.connectionTimeout", Long.class);
+			if (connectionTimeout != null) {
+				hikariConfig.setConnectionTimeout(connectionTimeout);
+			}
+			Long idleTimeout = environment.getProperty("spring.datasource.idleTimeout", Long.class);
+			if (idleTimeout != null) {
+				hikariConfig.setIdleTimeout(idleTimeout);
+			}
+			Long maxLifetime = environment.getProperty("spring.datasource.maxLifetime", Long.class);
+			if (maxLifetime != null) {
+				hikariConfig.setMaxLifetime(maxLifetime);
+			}
+			Long leakDetectionThreshold = environment.getProperty("spring.datasource.leakDetectionThreshold", Long.class);
+			if (leakDetectionThreshold != null) {
+				hikariConfig.setLeakDetectionThreshold(leakDetectionThreshold);
+			}
 
-			hikariConfig.addDataSourceProperty("dataSource.cachePrepStmts", environment.getRequiredProperty("spring.datasource.cachePrepStmts"));
-			hikariConfig.addDataSourceProperty("dataSource.prepStmtCacheSize", environment.getRequiredProperty("spring.datasource.prepStmtCacheSize"));
-			hikariConfig.addDataSourceProperty("dataSource.prepStmtCacheSqlLimit", environment.getRequiredProperty("spring.datasource.prepStmtCacheSqlLimit"));
-			hikariConfig.addDataSourceProperty("dataSource.useServerPrepStmts", environment.getRequiredProperty("spring.datasource.useServerPrepStmts"));
+			String testQuery = environment.getProperty("spring.datasource.connectionTestQuery");
+			if (StringUtils.hasText(testQuery)) {
+				hikariConfig.setConnectionTestQuery(testQuery);
+			}
+			String poolName = environment.getProperty("spring.datasource.poolName");
+			if (StringUtils.hasText(poolName)) {
+				hikariConfig.setPoolName(poolName);
+			}
+
+			addDataSourceProperty(hikariConfig, environment, "cachePrepStmts");
+			addDataSourceProperty(hikariConfig, environment, "prepStmtCacheSize");
+			addDataSourceProperty(hikariConfig, environment, "prepStmtCacheSqlLimit");
+			addDataSourceProperty(hikariConfig, environment, "useServerPrepStmts");
 
 			dataSource = new HikariDataSource(hikariConfig);
 		}
 
 		return dataSource;
+	}
+
+	private void addDataSourceProperty(HikariConfig hikariConfig, Environment environment, String propertyName) {
+		String propertyValue = environment.getProperty("spring.datasource." + propertyName);
+		if (propertyValue != null) {
+			hikariConfig.addDataSourceProperty(propertyName, propertyValue);
+		}
 	}
 
 	protected String getDbDriver(Environment environment, String datasourceUrl) {

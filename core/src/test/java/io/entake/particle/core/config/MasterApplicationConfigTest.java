@@ -1,5 +1,6 @@
 package io.entake.particle.core.config;
 
+import io.entake.particle.core.interceptor.JsonHijackingInterceptor;
 import jakarta.servlet.MultipartConfigElement;
 import junit.framework.TestCase;
 import org.modelmapper.ModelMapper;
@@ -9,6 +10,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -55,7 +57,8 @@ public class MasterApplicationConfigTest extends TestCase {
         assertEquals(org.modelmapper.convention.MatchingStrategies.STRICT, mapper.getConfiguration().getMatchingStrategy());
     }
 
-    public void testRegistersConfiguredInterceptors() {
+    public void testRegistersJsonHijackingAndConfiguredInterceptors() throws Exception {
+        JsonHijackingInterceptor jsonHijackingInterceptor = mock(JsonHijackingInterceptor.class);
         HandlerInterceptor interceptor = mock(HandlerInterceptor.class);
         MasterApplicationConfig configuration = new MasterApplicationConfig() {
             @Override
@@ -63,10 +66,14 @@ public class MasterApplicationConfigTest extends TestCase {
                 return List.of(interceptor);
             }
         };
+        Field interceptorField = MasterApplicationConfig.class.getDeclaredField("jsonHijackingInterceptor");
+        interceptorField.setAccessible(true);
+        interceptorField.set(configuration, jsonHijackingInterceptor);
         InterceptorRegistry registry = mock(InterceptorRegistry.class);
 
         configuration.addInterceptors(registry);
 
+        verify(registry).addInterceptor(jsonHijackingInterceptor);
         verify(registry).addInterceptor(interceptor);
     }
 }
