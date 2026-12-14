@@ -12,6 +12,7 @@ import org.springframework.boot.servlet.MultipartConfigFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -34,7 +35,7 @@ import java.util.List;
  * Rather than writing your own, you can merely extend this one to get the basic stuff you'll need to
  * do most standard stuff.
  * <p>
- * This includes stuff like Jackson and Dozer Mappers, as well as a MultipartConfigElement and a RestTemplate.
+ * This includes stuff like Jackson and Dozer Mappers, as well as a MultipartConfigElement, a deprecated RestTemplate, and RestClient.
  * Your extended AppConfig can house anything else you need to run your app.
  */
 public class MasterApplicationConfig implements WebMvcConfigurer {
@@ -48,7 +49,12 @@ public class MasterApplicationConfig implements WebMvcConfigurer {
         return factory.createMultipartConfig();
     }
 
+    /**
+     * @deprecated Use {@link #restClient(JacksonJsonHttpMessageConverter)} instead.
+     */
     @Bean
+    @Deprecated(since = "4.2.0", forRemoval = true)
+    @SuppressWarnings("removal")
     public RestTemplate restTemplate(JacksonJsonHttpMessageConverter jacksonJsonHttpMessageConverter) {
         final RestTemplate restTemplate = new RestTemplate();
 
@@ -61,6 +67,14 @@ public class MasterApplicationConfig implements WebMvcConfigurer {
         }
 
         return restTemplate;
+    }
+
+    @Bean
+    public RestClient restClient(JacksonJsonHttpMessageConverter jacksonJsonHttpMessageConverter) {
+        return RestClient.builder()
+                .configureMessageConverters(converters -> converters.registerDefaults()
+                        .withJsonConverter(jacksonJsonHttpMessageConverter))
+                .build();
     }
 
     @Bean

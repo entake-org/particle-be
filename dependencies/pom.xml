@@ -52,7 +52,6 @@
         <commons-io-version>2.22.0</commons-io-version>
         <commons-lang3-version>3.22.0</commons-lang3-version>
         <modelmapper.version>3.2.8</modelmapper.version>
-        <kotlin-reflect.version>2.5.0</kotlin-reflect.version>
         <webp-imageio.version>0.1.6</webp-imageio.version>
         <json-flattener.version>0.18.6</json-flattener.version>
         <s3-wagon.version>1.3.3</s3-wagon.version>
@@ -132,12 +131,6 @@
                 <groupId>org.sejda.imageio</groupId>
                 <artifactId>webp-imageio</artifactId>
                 <version>${webp-imageio.version}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.jetbrains.kotlin</groupId>
-                <artifactId>kotlin-reflect</artifactId>
-                <version>${kotlin-reflect.version}</version>
             </dependency>
 
             <dependency>

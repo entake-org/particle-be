@@ -49,7 +49,7 @@ public class OAuth2SecurityConfiguration extends SecurityConfiguration {
         JWSKeySelector<SimpleSecurityContext> keySelector = new JWSVerificationKeySelector<>(RS256, keySource);
         jwtProcessor.setJWSKeySelector(keySelector);
         jwtProcessor.setJWTClaimsSetVerifier(new DefaultJWTClaimsVerifier<>(
-                Set.of(environment.getRequiredProperty("security.oauth2.client_id")),
+                null,
                 new JWTClaimsSet.Builder()
                         .issuer(environment.getRequiredProperty("security.oauth2.identity_pool_url"))
                         .build(),

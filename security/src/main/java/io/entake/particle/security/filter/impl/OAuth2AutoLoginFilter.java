@@ -109,7 +109,7 @@ public class OAuth2AutoLoginFilter extends AutoLoginFilter {
         }
 
         if (!checkClientId(claimsSet)) {
-            throw new IOException("Audience in JWT token doesn't match configured client ID");
+            throw new IOException("JWT token type or client ID is not accepted");
         }
 
         String username = claimsSet.getClaims().get("sub").toString();
@@ -147,8 +147,19 @@ public class OAuth2AutoLoginFilter extends AutoLoginFilter {
     }
 
     protected boolean checkClientId(JWTClaimsSet claimsSet) {
+        String clientId = environment.getRequiredProperty("security.oauth2.client_id");
+        Object tokenUse = claimsSet.getClaim("token_use");
+
+        if ("access".equals(tokenUse)) {
+            return clientId.equals(claimsSet.getClaim("client_id"));
+        }
+
+        if (tokenUse != null && !"id".equals(tokenUse)) {
+            return false;
+        }
+
         List<String> audiences = claimsSet.getAudience();
-        return audiences != null && audiences.contains(environment.getRequiredProperty("security.oauth2.client_id"));
+        return audiences != null && audiences.contains(clientId);
     }
 
     private static <T, U> List<U> convertList(List<T> from, Function<T, U> func) {

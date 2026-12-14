@@ -43,6 +43,36 @@ public class OAuth2AutoLoginFilterTest extends TestCase {
         assertFalse(filter().checkClientId(claimsSet));
     }
 
+    public void testAcceptsCognitoAccessTokenForConfiguredClientWithoutAudience() {
+        JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .claim("client_id", CLIENT_ID)
+                .claim("token_use", "access")
+                .build();
+
+        assertTrue(filter().checkClientId(claimsSet));
+    }
+
+    public void testRejectsCognitoAccessTokenForDifferentClient() {
+        JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .claim("client_id", "another-client")
+                .claim("token_use", "access")
+                .build();
+
+        assertFalse(filter().checkClientId(claimsSet));
+    }
+
+    public void testRejectsUnsupportedTokenUseEvenWhenAudienceMatches() {
+        JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .audience(CLIENT_ID)
+                .claim("token_use", "refresh")
+                .build();
+
+        assertFalse(filter().checkClientId(claimsSet));
+    }
+
     public void testSuccessfulAuthenticationUsesSubjectAndConvertsGroupsToRoles() throws Exception {
         ConfigurableJWTProcessor<SimpleSecurityContext> processor = mock(ConfigurableJWTProcessor.class);
         when(processor.process("token", null)).thenReturn(claims("alice", ISSUER, CLIENT_ID, List.of("admin", "reviewer")));
@@ -56,6 +86,23 @@ public class OAuth2AutoLoginFilterTest extends TestCase {
         assertEquals("token", authentication.getDetails());
         assertEquals(List.of("ROLE_ADMIN", "ROLE_REVIEWER"), authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority).toList());
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
+    public void testSuccessfulAuthenticationAcceptsCognitoAccessTokenWithoutAudience() throws Exception {
+        ConfigurableJWTProcessor<SimpleSecurityContext> processor = mock(ConfigurableJWTProcessor.class);
+        when(processor.process("token", null)).thenReturn(new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .subject("alice")
+                .claim("client_id", CLIENT_ID)
+                .claim("token_use", "access")
+                .build());
+        TestFilter filter = new TestFilter(mock(AuthenticationManager.class), processor, environment(null, null));
+
+        filter.authenticate(request("Bearer token"), mock(HttpServletResponse.class));
+
+        Authentication authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        assertEquals("alice", authentication.getPrincipal());
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
 
@@ -153,7 +200,11 @@ public class OAuth2AutoLoginFilterTest extends TestCase {
     }
 
     private JWTClaimsSet claims(String subject, String issuer, String audience, List<String> groups) {
-        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder().issuer(issuer).audience(audience).subject(subject);
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
+                .issuer(issuer)
+                .audience(audience)
+                .subject(subject)
+                .claim("token_use", "id");
         if (groups != null) {
             builder.claim("groups", groups);
         }

@@ -1,6 +1,7 @@
 package io.entake.particle.security.config.impl;
 
 import com.nimbusds.jose.proc.SimpleSecurityContext;
+import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
 import io.entake.particle.security.config.CorsConfigurationProperties;
 import io.entake.particle.security.filter.AutoLoginFilter;
@@ -10,6 +11,7 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.security.authentication.AuthenticationManager;
 
+import java.util.Date;
 import java.util.Map;
 
 import static org.mockito.Mockito.mock;
@@ -23,6 +25,20 @@ public class OAuth2SecurityConfigurationTest extends TestCase {
         ConfigurableJWTProcessor<SimpleSecurityContext> processor = configuration.configurableJWTProcessor();
 
         assertNotNull(processor);
+    }
+
+    public void testClaimsVerifierAcceptsAccessTokenWithoutAudience() throws Exception {
+        ConfigurableJWTProcessor<SimpleSecurityContext> processor = configuration(
+                "https://identity.example.com/pool", "/.well-known/jwks.json").configurableJWTProcessor();
+        JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+                .issuer("https://identity.example.com/pool")
+                .subject("alice")
+                .expirationTime(new Date(System.currentTimeMillis() + 60_000))
+                .claim("token_use", "access")
+                .claim("client_id", "client")
+                .build();
+
+        processor.getJWTClaimsSetVerifier().verify(claimsSet, null);
     }
 
     public void testCreatesFilterUsingProcessorAndAuthenticationManager() throws Exception {

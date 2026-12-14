@@ -5,6 +5,7 @@ import jakarta.servlet.MultipartConfigElement;
 import junit.framework.TestCase;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -41,6 +42,7 @@ public class MasterApplicationConfigTest extends TestCase {
         assertNull(jsonMapper.readValue("\"\"", LocalDateTime.class));
     }
 
+    @SuppressWarnings("removal")
     public void testRestTemplateUsesProvidedJacksonConverter() {
         MasterApplicationConfig configuration = new MasterApplicationConfig();
         JacksonJsonHttpMessageConverter converter = configuration.mappingJackson2HttpMessageConverter(configuration.objectMapper());
@@ -48,6 +50,23 @@ public class MasterApplicationConfigTest extends TestCase {
         RestTemplate restTemplate = configuration.restTemplate(converter);
 
         assertTrue(restTemplate.getMessageConverters().contains(converter));
+    }
+
+    public void testRestClientCanBeCreatedWithoutRestTemplate() throws Exception {
+        MasterApplicationConfig configuration = new MasterApplicationConfig();
+        JacksonJsonHttpMessageConverter converter = configuration.mappingJackson2HttpMessageConverter(configuration.objectMapper());
+
+        RestClient restClient = configuration.restClient(converter);
+
+        assertNotNull(restClient);
+        assertEquals(JacksonJsonHttpMessageConverter.class,
+                MasterApplicationConfig.class.getMethod("restClient", JacksonJsonHttpMessageConverter.class).getParameterTypes()[0]);
+    }
+
+    public void testRestTemplateBeanIsDeprecated() throws Exception {
+        assertNotNull(MasterApplicationConfig.class
+                .getMethod("restTemplate", JacksonJsonHttpMessageConverter.class)
+                .getAnnotation(Deprecated.class));
     }
 
     public void testModelMapperUsesStrictMatching() {
