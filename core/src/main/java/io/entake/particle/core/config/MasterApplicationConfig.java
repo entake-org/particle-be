@@ -35,7 +35,7 @@ import java.util.List;
  * Rather than writing your own, you can merely extend this one to get the basic stuff you'll need to
  * do most standard stuff.
  * <p>
- * This includes stuff like Jackson and Dozer Mappers, as well as a MultipartConfigElement, a deprecated RestTemplate, and RestClient.
+ * This includes stuff like Jackson and Object Mappers, as well as a MultipartConfigElement, and RestClient (replaced RestTemplate).
  * Your extended AppConfig can house anything else you need to run your app.
  */
 public class MasterApplicationConfig implements WebMvcConfigurer {
@@ -47,26 +47,6 @@ public class MasterApplicationConfig implements WebMvcConfigurer {
     public MultipartConfigElement multipartConfigElement() {
         MultipartConfigFactory factory = new MultipartConfigFactory();
         return factory.createMultipartConfig();
-    }
-
-    /**
-     * @deprecated Use {@link #restClient(JacksonJsonHttpMessageConverter)} instead.
-     */
-    @Bean
-    @Deprecated(since = "4.2.0", forRemoval = true)
-    @SuppressWarnings("removal")
-    public RestTemplate restTemplate(JacksonJsonHttpMessageConverter jacksonJsonHttpMessageConverter) {
-        final RestTemplate restTemplate = new RestTemplate();
-
-        //find and replace Jackson message converter with our own
-        for (int i = 0; i < restTemplate.getMessageConverters().size(); i++) {
-            final HttpMessageConverter<?> httpMessageConverter = restTemplate.getMessageConverters().get(i);
-            if (httpMessageConverter instanceof JacksonJsonHttpMessageConverter){
-                restTemplate.getMessageConverters().set(i, jacksonJsonHttpMessageConverter);
-            }
-        }
-
-        return restTemplate;
     }
 
     @Bean
