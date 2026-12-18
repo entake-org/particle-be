@@ -9,7 +9,6 @@ import junit.framework.TestCase;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.security.Principal;
 import java.util.HashMap;
@@ -109,9 +108,7 @@ public class CacheControlFilterTest extends TestCase {
         CacheControlFilter filter = new CacheControlFilter();
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("test", new HashMap<>(properties)));
-        Field environmentField = CacheControlFilter.class.getDeclaredField("environment");
-        environmentField.setAccessible(true);
-        environmentField.set(filter, environment);
+        filter.setEnvironment(environment);
 
         Map<String, String> responseHeaders = new HashMap<>();
         HttpServletRequest request = (HttpServletRequest) Proxy.newProxyInstance(

@@ -35,8 +35,12 @@ public class CacheControlFilter extends AbstractFilter {
 	private static final String CACHEABLE_URIS_PROPERTY = "cacheable.uris";
 	private static final String MAX_AGE_PROPERTY = "cacheable.max.age";
 
-	@Autowired
 	private Environment environment;
+
+	@Autowired
+	void setEnvironment(Environment environment) {
+		this.environment = environment;
+	}
 
 	@Override
 	protected void doFilterImpl(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) {

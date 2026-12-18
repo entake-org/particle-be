@@ -1,13 +1,16 @@
 package io.entake.particle.core.interceptor;
 
-import java.lang.reflect.Array;
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
-import java.util.List;
-import java.util.Set;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
+import java.util.Collection;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -75,7 +78,7 @@ public class JsonHijackingInterceptor implements HandlerInterceptor {
      * Requires JSON fix.
      *
      * @param handler the handler method
-     * @return true if the return type is a List, Set, or Array.
+     * @return true if the return type represents an array-shaped response body.
      */
     private boolean requiresJsonFix(Object handler) {
         if (handler instanceof HandlerMethod) {
@@ -85,9 +88,39 @@ public class JsonHijackingInterceptor implements HandlerInterceptor {
             Class<?> returnTypeClass = method.getReturnType();
             log.debug("returnTypeClass: {}", returnTypeClass);
 
-            return returnTypeClass.equals(List.class) || returnTypeClass.equals(Set.class) || returnTypeClass.equals(Array.class) || returnTypeClass.isArray();
+            if (HttpEntity.class.isAssignableFrom(returnTypeClass)) {
+                Type genericReturnType = method.getGenericReturnType();
+                if (genericReturnType instanceof ParameterizedType parameterizedType) {
+                    return isArrayPayloadType(parameterizedType.getActualTypeArguments()[0]);
+                }
+                return false;
+            }
+
+            return isArrayPayloadType(method.getGenericReturnType());
         }
 
+        return false;
+    }
+
+    private boolean isArrayPayloadType(Type type) {
+        if (type instanceof Class<?> typeClass) {
+            return typeClass.isArray()
+                    || Collection.class.isAssignableFrom(typeClass)
+                    || Iterable.class.isAssignableFrom(typeClass);
+        }
+        if (type instanceof ParameterizedType parameterizedType) {
+            return isArrayPayloadType(parameterizedType.getRawType());
+        }
+        if (type instanceof GenericArrayType) {
+            return true;
+        }
+        if (type instanceof WildcardType wildcardType) {
+            for (Type upperBound : wildcardType.getUpperBounds()) {
+                if (isArrayPayloadType(upperBound)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 }

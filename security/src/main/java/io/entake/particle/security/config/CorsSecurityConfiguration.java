@@ -6,8 +6,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
 
 public class CorsSecurityConfiguration {
 
-    @Autowired
     private CorsConfigurationProperties corsConfigurationProperties;
+
+    @Autowired
+    void setCorsConfigurationProperties(CorsConfigurationProperties corsConfigurationProperties) {
+        this.corsConfigurationProperties = corsConfigurationProperties;
+    }
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {

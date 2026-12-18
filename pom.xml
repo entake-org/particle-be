@@ -1,0 +1,22 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.entake</groupId>
+    <artifactId>particle</artifactId>
+    <version>4.2.0</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>dependencies</module>
+        <module>audit</module>
+        <module>aws</module>
+        <module>core</module>
+        <module>database</module>
+        <module>exceptions</module>
+        <module>security</module>
+        <module>smartystreets</module>
+        <module>parent</module>
+    </modules>
+</project>
+

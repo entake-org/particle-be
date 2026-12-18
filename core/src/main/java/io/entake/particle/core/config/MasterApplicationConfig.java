@@ -40,8 +40,12 @@ import java.util.List;
  */
 public class MasterApplicationConfig implements WebMvcConfigurer {
 
-    @Autowired
     private JsonHijackingInterceptor jsonHijackingInterceptor;
+
+    @Autowired
+    void setJsonHijackingInterceptor(JsonHijackingInterceptor jsonHijackingInterceptor) {
+        this.jsonHijackingInterceptor = jsonHijackingInterceptor;
+    }
 
     @Bean
     public MultipartConfigElement multipartConfigElement() {

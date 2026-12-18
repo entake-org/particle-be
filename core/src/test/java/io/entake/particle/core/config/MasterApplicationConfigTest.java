@@ -11,7 +11,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -69,9 +68,7 @@ public class MasterApplicationConfigTest extends TestCase {
                 return List.of(interceptor);
             }
         };
-        Field interceptorField = MasterApplicationConfig.class.getDeclaredField("jsonHijackingInterceptor");
-        interceptorField.setAccessible(true);
-        interceptorField.set(configuration, jsonHijackingInterceptor);
+        configuration.setJsonHijackingInterceptor(jsonHijackingInterceptor);
         InterceptorRegistry registry = mock(InterceptorRegistry.class);
 
         configuration.addInterceptors(registry);

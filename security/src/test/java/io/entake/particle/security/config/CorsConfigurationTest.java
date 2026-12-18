@@ -6,7 +6,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.lang.reflect.Field;
 import java.util.List;
 
 public class CorsConfigurationTest extends TestCase {
@@ -104,9 +103,7 @@ public class CorsConfigurationTest extends TestCase {
     }
 
     private void setCorsProperties(CorsSecurityConfiguration configuration,
-                                   CorsConfigurationProperties properties) throws Exception {
-        Field field = CorsSecurityConfiguration.class.getDeclaredField("corsConfigurationProperties");
-        field.setAccessible(true);
-        field.set(configuration, properties);
+                                   CorsConfigurationProperties properties) {
+        configuration.setCorsConfigurationProperties(properties);
     }
 }
