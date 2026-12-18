@@ -2,8 +2,7 @@ package io.entake.particle.database.util;
 
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.sql.Driver;
@@ -20,12 +19,11 @@ import java.util.Enumeration;
  * @author ndimola
  *
  */
+@Slf4j
 @Component
 public class DeregisterJdbcDriverContextListener implements ServletContextListener {
 
-	private static final Logger LOGGER = LoggerFactory.getLogger(DeregisterJdbcDriverContextListener.class);
-
-	/**
+    /**
 	 * On Context Destruction, deregister the JDBC Driver to avoid memory leaks/hanging connections
 	 */
 	public final void contextDestroyed(ServletContextEvent sce) {
@@ -39,14 +37,14 @@ public class DeregisterJdbcDriverContextListener implements ServletContextListen
 			if (driver.getClass().getClassLoader() == cl) {
 				// This driver was registered by the webapp's ClassLoader, so deregister it:
 				try {
-					LOGGER.info("Deregistering JDBC driver {}", driver);
+					log.info("Deregistering JDBC driver {}", driver);
 					DriverManager.deregisterDriver(driver);
 				} catch (SQLException ex) {
-					LOGGER.error("Error deregistering JDBC driver {}", driver, ex);
+					log.error("Error deregistering JDBC driver {}", driver, ex);
 				}
 			} else {
 				// driver was not registered by the webapp's ClassLoader and may be in use elsewhere
-				LOGGER.trace("Not deregistering JDBC driver {} as it does not belong to this webapp's ClassLoader", driver);
+				log.trace("Not deregistering JDBC driver {} as it does not belong to this webapp's ClassLoader", driver);
 			}
 		}
 	}

@@ -14,8 +14,12 @@ public class SmartyStreetsConfig {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SmartyStreetsConfig.class);
 
-    @Autowired
     private Environment environment;
+
+    @Autowired
+    void setEnvironment(Environment environment) {
+        this.environment = environment;
+    }
 
     @Bean
     @ConditionalOnProperty(name = "smartystreets.enabled", havingValue = "true")

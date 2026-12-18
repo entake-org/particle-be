@@ -5,10 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.RequestEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -17,11 +15,11 @@ import java.util.Map;
 public class OAuthUserDetailsService {
     private static final Logger LOGGER = LoggerFactory.getLogger(OAuthUserDetailsService.class);
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final Environment environment;
 
-    public OAuthUserDetailsService(RestTemplate restTemplate, Environment environment) {
-        this.restTemplate = restTemplate;
+    public OAuthUserDetailsService(RestClient restClient, Environment environment) {
+        this.restClient = restClient;
         this.environment = environment;
     }
 
@@ -29,16 +27,21 @@ public class OAuthUserDetailsService {
         String idToken = SecurityContextHolder.getContext().getAuthentication().getDetails().toString();
 
         String issuer = environment.getRequiredProperty("security.oauth2.identity_pool_url");
-        Map<String, Object> configuration = restTemplate.getForObject(issuer + "/.well-known/openid-configuration", Map.class);
+        Map<String, Object> configuration = restClient.get()
+                .uri(issuer + "/.well-known/openid-configuration")
+                .retrieve()
+                .body(Map.class);
 
         if (configuration != null) {
-            HttpHeaders headers = new HttpHeaders();
-            headers.add(HttpHeaders.AUTHORIZATION, String.format("Bearer %s", idToken));
-
             String url = configuration.get("userinfo_endpoint").toString();
 
             try {
-                return restTemplate.exchange(new RequestEntity<>(new Object(), headers, HttpMethod.GET, new URI(url)), OAuthUserDetails.class).getBody();
+                URI userInfoUri = new URI(url);
+                return restClient.get()
+                        .uri(userInfoUri)
+                        .header(HttpHeaders.AUTHORIZATION, String.format("Bearer %s", idToken))
+                        .retrieve()
+                        .body(OAuthUserDetails.class);
             } catch (URISyntaxException e) {
                 LOGGER.error("Error while getting user info endpoint", e);
             }

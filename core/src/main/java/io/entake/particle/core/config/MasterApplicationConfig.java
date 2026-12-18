@@ -12,6 +12,7 @@ import org.springframework.boot.servlet.MultipartConfigFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -34,13 +35,17 @@ import java.util.List;
  * Rather than writing your own, you can merely extend this one to get the basic stuff you'll need to
  * do most standard stuff.
  * <p>
- * This includes stuff like Jackson and Dozer Mappers, as well as a MultipartConfigElement and a RestTemplate.
+ * This includes stuff like Jackson and Object Mappers, as well as a MultipartConfigElement, and RestClient (replaced RestTemplate).
  * Your extended AppConfig can house anything else you need to run your app.
  */
 public class MasterApplicationConfig implements WebMvcConfigurer {
 
-    @Autowired
     private JsonHijackingInterceptor jsonHijackingInterceptor;
+
+    @Autowired
+    void setJsonHijackingInterceptor(JsonHijackingInterceptor jsonHijackingInterceptor) {
+        this.jsonHijackingInterceptor = jsonHijackingInterceptor;
+    }
 
     @Bean
     public MultipartConfigElement multipartConfigElement() {
@@ -49,18 +54,11 @@ public class MasterApplicationConfig implements WebMvcConfigurer {
     }
 
     @Bean
-    public RestTemplate restTemplate(JacksonJsonHttpMessageConverter jacksonJsonHttpMessageConverter) {
-        final RestTemplate restTemplate = new RestTemplate();
-
-        //find and replace Jackson message converter with our own
-        for (int i = 0; i < restTemplate.getMessageConverters().size(); i++) {
-            final HttpMessageConverter<?> httpMessageConverter = restTemplate.getMessageConverters().get(i);
-            if (httpMessageConverter instanceof JacksonJsonHttpMessageConverter){
-                restTemplate.getMessageConverters().set(i, jacksonJsonHttpMessageConverter);
-            }
-        }
-
-        return restTemplate;
+    public RestClient restClient(JacksonJsonHttpMessageConverter jacksonJsonHttpMessageConverter) {
+        return RestClient.builder()
+                .configureMessageConverters(converters -> converters.registerDefaults()
+                        .withJsonConverter(jacksonJsonHttpMessageConverter))
+                .build();
     }
 
     @Bean

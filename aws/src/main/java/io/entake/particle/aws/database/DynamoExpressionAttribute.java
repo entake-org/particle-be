@@ -2,12 +2,16 @@ package io.entake.particle.aws.database;
 
 import java.util.AbstractMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class DynamoExpressionAttribute {
+
+    private static final AtomicLong NEXT_EXPRESSION_ID = new AtomicLong();
 
     private String key;
     private String value;
     private String operator;
+    private final long expressionId = NEXT_EXPRESSION_ID.getAndIncrement();
 
     public DynamoExpressionAttribute() {
 
@@ -44,15 +48,34 @@ public class DynamoExpressionAttribute {
     }
 
     public Map.Entry<String, Object> getExpressionAttributeValue() {
-        return new AbstractMap.SimpleEntry<>(":" + key, value);
+        return new AbstractMap.SimpleEntry<>(valuePlaceholder(), value);
+    }
+
+    public Map.Entry<String, Object> getExpressionAttributeName() {
+        return new AbstractMap.SimpleEntry<>(namePlaceholder(), key);
     }
 
     public String getFilterExpression() {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Attribute name must not be blank");
+        }
+        if (operator == null) {
+            throw new IllegalArgumentException("Operator must not be null");
+        }
+
         return switch (operator) {
-            case "contains" -> "contains(" + key + ", :" + key + ")";
-            case "equals" -> key + " = :" + key;
-            case "notEquals" -> key + " != :" + key;
-            default -> "";
+            case "contains" -> "contains(" + namePlaceholder() + ", " + valuePlaceholder() + ")";
+            case "equals" -> namePlaceholder() + " = " + valuePlaceholder();
+            case "notEquals" -> namePlaceholder() + " != " + valuePlaceholder();
+            default -> throw new IllegalArgumentException("Unsupported DynamoDB filter operator: " + operator);
         };
+    }
+
+    private String namePlaceholder() {
+        return "#attribute" + expressionId;
+    }
+
+    private String valuePlaceholder() {
+        return ":value" + expressionId;
     }
 }

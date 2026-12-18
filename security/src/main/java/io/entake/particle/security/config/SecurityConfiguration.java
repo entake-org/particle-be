@@ -20,9 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationProvider;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.ArrayList;
 
@@ -53,18 +51,7 @@ public class SecurityConfiguration {
 
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
-		CorsConfiguration corsConfig = new CorsConfiguration();
-		corsConfig.setAllowCredentials(true);
-		corsConfig.setAllowedOrigins(corsConfigurationProperties.getOrigin());
-		corsConfig.setAllowedMethods(corsConfigurationProperties.getMethods());
-		corsConfig.setAllowedHeaders(corsConfigurationProperties.getAllowheaders());
-		corsConfig.setExposedHeaders(corsConfigurationProperties.getExposeheaders());
-		corsConfig.setMaxAge(corsConfigurationProperties.getMaxage());
-
-		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-		source.registerCorsConfiguration("/**", corsConfig);
-
-		return source;
+		return CorsConfigurationSourceFactory.create(corsConfigurationProperties);
 	}
 
 	@Bean

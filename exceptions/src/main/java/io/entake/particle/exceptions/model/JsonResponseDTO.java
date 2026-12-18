@@ -1,7 +1,9 @@
 package io.entake.particle.exceptions.model;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /**
  * The dto that represents the json message sent back to clients in error situations.
@@ -13,15 +15,15 @@ public class JsonResponseDTO {
 	private Integer status;
 	private String error;
 	private String message;
-	private Date timestamp;
+	private LocalDateTime timestamp;
 
 	public JsonResponseDTO() {
-		this.timestamp = new Date();
+		this.timestamp = LocalDateTime.now(ZoneOffset.UTC);
 	}
 
 	public JsonResponseDTO(String message) {
 		this.message = message;
-		this.timestamp = new Date();
+		this.timestamp = LocalDateTime.now(ZoneOffset.UTC);
 	}
 
 	public Integer getStatus() {
@@ -48,17 +50,16 @@ public class JsonResponseDTO {
 		this.message = message;
 	}
 
-	public Date getTimestamp() {
+	public LocalDateTime getTimestamp() {
 		return timestamp;
 	}
 
-	public void setTimestamp(Date timestamp) {
+	public void setTimestamp(LocalDateTime timestamp) {
 		this.timestamp = timestamp;
 	}
 
 	public String getFormattedTimestamp() {
-		SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy hh:mm:ss a");
-		return sdf.format(new Date());
+		return timestamp == null ? null : timestamp.format(DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm:ss a", Locale.US));
 	}
 
 }
